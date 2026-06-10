@@ -1,29 +1,10 @@
 // ============================================================
-// FILE: statistics_screen.dart
-// BERISI: HALAMAN STATISTIK — REDESIGN WITH ICON PIE CHART
-//
-// PERUBAHAN DARI VERSI SEBELUMNYA:
-//   1. [PIE] Ikon kategori ditampilkan langsung di atas tiap slice
-//      menggunakan CustomPainter overlay — lebih informatif sekaligus
-//      menarik secara visual dibanding hanya warna + persentase teks.
-//   2. [PIE] Detail card beranimasi (AnimatedSwitcher + slide-fade)
-//      menggantikan label kecil di tengah donut yang sulit dibaca.
-//      Card menampilkan ikon besar, nama, jumlah, dan progress bar.
-//   3. [PIE] Legend diperkaya: tiap baris kini memiliki chip ikon
-//      kecil + progress bar mini di bawah nama supaya hierarchy
-//      pengeluaran langsung terbaca tanpa harus tap dulu.
-//   4. [BAR] Tooltip dirapikan: format mata uang konsisten & padding
-//      lebih lega agar tidak terpotong di layar kecil.
-//   5. [BAR] Riwayat bulanan: net balance ditampilkan dengan tanda
-//      + / − eksplisit sehingga surplus/defisit lebih jelas.
-//   6. [UMUM] _cardDecoration() dipindah ke extension privat agar
-//      tidak perlu diinstansiasi ulang setiap build.
-//   7. [UMUM] Semua setState di touch handler pie chart dilindungi
-//      mounted-check untuk menghindari setState setelah dispose.
+// FILE: statistics_screen.dart (PERBAIKAN)
 // ============================================================
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
@@ -56,10 +37,6 @@ class _StatisticsScreenState extends State<StatisticsScreen>
     _tabCtrl.dispose();
     super.dispose();
   }
-
-  // ─────────────────────────────────────────────────────────────────
-  // BUILD ROOT
-  // ─────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -137,21 +114,26 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // [PERUBAHAN 1] Donut dengan ikon overlay
-                    _PieWithIcons(
-                      entries: entries,
-                      provider: provider,
-                      total: total,
-                      activeIndex: _activeIndex,
-                      onTap: (idx) {
-                        if (!mounted) return;
-                        setState(() =>
-                        _activeIndex = idx == _activeIndex ? -1 : idx);
-                      },
+                    // Donut dengan ikon overlay (FIXED: touch handling)
+                    SizedBox(
+                      width: 180,
+                      height: 180,
+                      child: _PieWithIcons(
+                        entries: entries,
+                        provider: provider,
+                        total: total,
+                        activeIndex: _activeIndex,
+                        onTap: (idx) {
+                          if (!mounted) return;
+                          setState(() {
+                            _activeIndex = idx == _activeIndex ? -1 : idx;
+                          });
+                        },
+                      ),
                     ),
                     const SizedBox(width: 16),
 
-                    // [PERUBAHAN 3] Legend dengan progress bar mini
+                    // Legend dengan progress bar mini (FIXED: icons)
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -162,8 +144,8 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                           return GestureDetector(
                             onTap: () {
                               if (!mounted) return;
-                              setState(() => _activeIndex =
-                              isActive ? -1 : e.key);
+                              setState(
+                                  () => _activeIndex = isActive ? -1 : e.key);
                             },
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 150),
@@ -173,42 +155,42 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                               decoration: BoxDecoration(
                                 color: isActive
                                     ? (cat?.color ?? AppColors.grey)
-                                    .withValues(alpha: 0.1)
+                                        .withValues(alpha: 0.1)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 children: [
-                                  // Chip ikon kecil
+                                  // FIXED: Chip ikon dengan ukuran lebih besar dan jelas
                                   Container(
-                                    width: 26,
-                                    height: 26,
+                                    width: 32,
+                                    height: 32,
                                     decoration: BoxDecoration(
                                       color: (cat?.color ?? AppColors.grey)
                                           .withValues(alpha: 0.15),
-                                      shape: BoxShape.circle,
+                                      borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Icon(
-                                      cat?.icon ?? Icons.circle,
+                                      cat?.icon ?? Icons.category,
                                       color: cat?.color ?? AppColors.grey,
-                                      size: 13,
+                                      size: 18,
                                     ),
                                   ),
-                                  const SizedBox(width: 7),
+                                  const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
                                             Flexible(
                                               child: Text(
                                                 cat?.name ?? 'Lainnya',
                                                 style: TextStyle(
-                                                  fontSize: 11,
+                                                  fontSize: 12,
                                                   color: isActive
                                                       ? AppColors.black
                                                       : AppColors.grey,
@@ -216,14 +198,13 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                                                       ? FontWeight.w600
                                                       : FontWeight.normal,
                                                 ),
-                                                overflow:
-                                                TextOverflow.ellipsis,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
                                             Text(
                                               '${(pct * 100).toStringAsFixed(0)}%',
                                               style: TextStyle(
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w700,
                                                 color: cat?.color ??
                                                     AppColors.grey,
@@ -231,20 +212,19 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 3),
-                                        // [PERUBAHAN 3] Progress mini
+                                        const SizedBox(height: 4),
+                                        // Progress mini
                                         ClipRRect(
                                           borderRadius:
-                                          BorderRadius.circular(3),
+                                              BorderRadius.circular(3),
                                           child: LinearProgressIndicator(
                                             value: pct,
-                                            minHeight: 3,
+                                            minHeight: 4,
                                             backgroundColor: AppColors.oatDark
-                                                .withValues(alpha: 0.3),
+                                                .withValues(alpha: 0.2),
                                             valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                              (cat?.color ?? AppColors.grey)
-                                                  .withValues(alpha: 0.7),
+                                                AlwaysStoppedAnimation<Color>(
+                                              cat?.color ?? AppColors.grey,
                                             ),
                                           ),
                                         ),
@@ -263,7 +243,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
 
                 const SizedBox(height: 16),
 
-                // [PERUBAHAN 2] Detail card beranimasi
+                // Detail card beranimasi
                 _AnimatedDetailCard(
                   activeIndex: _activeIndex,
                   entries: entries,
@@ -273,99 +253,6 @@ class _StatisticsScreenState extends State<StatisticsScreen>
               ],
             ),
           ),
-
-          const SizedBox(height: 24),
-          const SectionHeader(title: 'Rincian Kategori'),
-          const SizedBox(height: 10),
-
-          // ── Detail list dengan progress bar ─────────────────────
-          Container(
-            decoration: _kCardDecoration,
-            child: Column(
-              children: entries.asMap().entries.map((e) {
-                final cat = provider.getCategoryById(e.value.key);
-                final pct = e.value.value / total;
-                final isLast = e.key == entries.length - 1;
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: (cat?.color ?? AppColors.grey)
-                                  .withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              cat?.icon ?? Icons.circle,
-                              color: cat?.color,
-                              size: 18,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      cat?.name ?? 'Lainnya',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 13),
-                                    ),
-                                    Text(
-                                      formatCurrency(e.value.value),
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 13),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: pct,
-                                    minHeight: 5,
-                                    backgroundColor: AppColors.oatDark
-                                        .withValues(alpha: 0.4),
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      cat?.color ?? AppColors.grey,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${(pct * 100).toStringAsFixed(1)}% dari total pengeluaran',
-                                  style: const TextStyle(
-                                      fontSize: 11, color: AppColors.grey),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!isLast)
-                      const Divider(
-                          height: 1,
-                          indent: 16,
-                          endIndent: 16,
-                          color: AppColors.oatDark),
-                  ],
-                );
-              }).toList(),
-            ),
-          ),
           const SizedBox(height: 100),
         ],
       ),
@@ -373,7 +260,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
   }
 
   // ─────────────────────────────────────────────────────────────────
-  // TAB 2 — BAR CHART
+  // TAB 2 — BAR CHART (tetap sama)
   // ─────────────────────────────────────────────────────────────────
 
   Widget _buildBarTab() {
@@ -382,11 +269,11 @@ class _StatisticsScreenState extends State<StatisticsScreen>
 
     final maxY = summary.fold<double>(
         0.0,
-            (prev, m) => [
-          prev,
-          (m['income'] as num).toDouble(),
-          (m['expense'] as num).toDouble(),
-        ].reduce((a, b) => a > b ? a : b));
+        (prev, m) => [
+              prev,
+              (m['income'] as num).toDouble(),
+              (m['expense'] as num).toDouble(),
+            ].reduce((a, b) => a > b ? a : b));
 
     if (maxY == 0) {
       return _emptyState('Belum ada data transaksi 6 bulan terakhir');
@@ -397,7 +284,6 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Bar chart card ───────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(20),
             decoration: _kCardDecoration,
@@ -405,8 +291,8 @@ class _StatisticsScreenState extends State<StatisticsScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Arus Kas (6 Bulan)',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13)),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -423,18 +309,15 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                       alignment: BarChartAlignment.spaceAround,
                       maxY: maxY * 1.25,
                       barTouchData: BarTouchData(
-                        // [PERUBAHAN 4] Tooltip lebih lega & format konsisten
                         touchTooltipData: BarTouchTooltipData(
                           getTooltipColor: (group) =>
                               AppColors.black.withValues(alpha: 0.85),
                           tooltipRoundedRadius: 8,
                           tooltipPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 10),
-                          getTooltipItem:
-                              (group, groupIdx, rod, rodIdx) {
-                            final label = rodIdx == 0
-                                ? 'Pemasukan'
-                                : 'Pengeluaran';
+                          getTooltipItem: (group, groupIdx, rod, rodIdx) {
+                            final label =
+                                rodIdx == 0 ? 'Pemasukan' : 'Pengeluaran';
                             return BarTooltipItem(
                               '$label\n',
                               const TextStyle(
@@ -505,50 +388,44 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                           barRods: [
                             BarChartRodData(
                               toY: (e.value['income'] as num).toDouble(),
-                              color: AppColors.olive
-                                  .withValues(alpha: 0.85),
+                              color: AppColors.olive.withValues(alpha: 0.85),
                               width: 13,
                               borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(5)),
                               backDrawRodData: BackgroundBarChartRodData(
                                 show: true,
                                 toY: maxY * 1.25,
-                                color: AppColors.oatDark
-                                    .withValues(alpha: 0.15),
+                                color:
+                                    AppColors.oatDark.withValues(alpha: 0.15),
                               ),
                             ),
                             BarChartRodData(
                               toY: (e.value['expense'] as num).toDouble(),
-                              color: AppColors.cherry
-                                  .withValues(alpha: 0.85),
+                              color: AppColors.cherry.withValues(alpha: 0.85),
                               width: 13,
                               borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(5)),
                               backDrawRodData: BackgroundBarChartRodData(
                                 show: true,
                                 toY: maxY * 1.25,
-                                color: AppColors.oatDark
-                                    .withValues(alpha: 0.15),
+                                color:
+                                    AppColors.oatDark.withValues(alpha: 0.15),
                               ),
                             ),
                           ],
                         );
                       }).toList(),
                     ),
-                    swapAnimationDuration:
-                    const Duration(milliseconds: 500),
+                    swapAnimationDuration: const Duration(milliseconds: 500),
                     swapAnimationCurve: Curves.easeOutQuart,
                   ),
                 ),
               ],
             ),
           ),
-
           const SizedBox(height: 24),
           const SectionHeader(title: 'Riwayat Bulanan'),
           const SizedBox(height: 10),
-
-          // ── Monthly history list ─────────────────────────────────
           Container(
             decoration: _kCardDecoration,
             child: Column(
@@ -573,8 +450,8 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                             height: 38,
                             decoration: BoxDecoration(
                               color: (isPositive
-                                  ? AppColors.olive
-                                  : AppColors.cherry)
+                                      ? AppColors.olive
+                                      : AppColors.cherry)
                                   .withValues(alpha: 0.12),
                               shape: BoxShape.circle,
                             ),
@@ -602,19 +479,16 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                                 const SizedBox(height: 3),
                                 Row(
                                   children: [
-                                    _miniTag(
-                                        '↑ ${formatCurrency(inc)}',
+                                    _miniTag('↑ ${formatCurrency(inc)}',
                                         AppColors.olive),
                                     const SizedBox(width: 6),
-                                    _miniTag(
-                                        '↓ ${formatCurrency(exp)}',
+                                    _miniTag('↓ ${formatCurrency(exp)}',
                                         AppColors.cherry),
                                   ],
                                 ),
                               ],
                             ),
                           ),
-                          // [PERUBAHAN 5] Tanda +/− eksplisit
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -655,10 +529,6 @@ class _StatisticsScreenState extends State<StatisticsScreen>
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // HELPERS
-  // ─────────────────────────────────────────────────────────────────
-
   Widget _legendDot(Color color, String label) {
     return Row(
       children: [
@@ -672,8 +542,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
         ),
         const SizedBox(width: 6),
         Text(label,
-            style:
-            const TextStyle(fontSize: 12, color: AppColors.grey)),
+            style: const TextStyle(fontSize: 12, color: AppColors.grey)),
       ],
     );
   }
@@ -687,10 +556,8 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       ),
       child: Text(
         text,
-        style: TextStyle(
-            fontSize: 10,
-            color: color,
-            fontWeight: FontWeight.w600),
+        style:
+            TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -712,8 +579,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
           ),
           const SizedBox(height: 16),
           Text(msg,
-              style:
-              const TextStyle(color: AppColors.grey, fontSize: 13)),
+              style: const TextStyle(color: AppColors.grey, fontSize: 13)),
         ],
       ),
     );
@@ -721,10 +587,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// [PERUBAHAN 1] _PieWithIcons
-// Widget terpisah agar CustomPainter tidak rebuild seluruh tab.
-// Donut chart dari fl_chart + overlay CustomPaint yang menggambar
-// ikon di tengah tiap slice menggunakan TextPainter (emoji/icon font).
+// _PieWithIcons - FIXED: Touch handling sekarang berfungsi dengan baik
 // ═══════════════════════════════════════════════════════════════════
 
 class _PieWithIcons extends StatelessWidget {
@@ -744,48 +607,49 @@ class _PieWithIcons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 180,
-      height: 180,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // ── fl_chart donut ────────────────────────────────────
-          PieChart(
-            PieChartData(
-              pieTouchData: PieTouchData(
-                touchCallback: (event, response) {
-                  if (!event.isInterestedForInteractions ||
-                      response == null ||
-                      response.touchedSection == null) {
-                    onTap(-1);
-                    return;
-                  }
-                  onTap(response.touchedSection!.touchedSectionIndex);
-                },
-              ),
-              sections: entries.asMap().entries.map((e) {
-                final idx = e.key;
-                final entry = e.value;
-                final cat = provider.getCategoryById(entry.key);
-                final isTouched = idx == activeIndex;
-                return PieChartSectionData(
-                  value: entry.value,
-                  color: cat?.color ?? AppColors.grey,
-                  // Slice aktif sedikit menonjol keluar
-                  radius: isTouched ? 68 : 54,
-                  // Teks persentase hanya untuk slice besar;
-                  // slice kecil dibiarkan bersih agar tidak crowded.
-                  title: '',
-                );
-              }).toList(),
-              sectionsSpace: 2,
-              centerSpaceRadius: 42,
+    // FIXED: Stack dengan positioned widget untuk menampilkan ikon di atas pie
+    // tanpa menghalangi touch events dari pie chart
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        // Pie chart dengan touch handling
+        PieChart(
+          PieChartData(
+            pieTouchData: PieTouchData(
+              touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                if (!event.isInterestedForInteractions ||
+                    pieTouchResponse == null ||
+                    pieTouchResponse.touchedSection == null) {
+                  onTap(-1);
+                  return;
+                }
+                final sectionIndex =
+                    pieTouchResponse.touchedSection!.touchedSectionIndex;
+                onTap(sectionIndex);
+              },
             ),
+            sections: entries.asMap().entries.map((e) {
+              final idx = e.key;
+              final entry = e.value;
+              final cat = provider.getCategoryById(entry.key);
+              final isTouched = idx == activeIndex;
+              return PieChartSectionData(
+                value: entry.value,
+                color: (cat?.color ?? AppColors.grey).withValues(
+                  alpha: (activeIndex == -1 || isTouched) ? 1.0 : 0.5,
+                ),
+                radius: isTouched ? 68 : 54,
+                title: '',
+              );
+            }).toList(),
+            sectionsSpace: 2,
+            centerSpaceRadius: 42,
           ),
+        ),
 
-          // ── Overlay ikon di tiap slice ────────────────────────
-          CustomPaint(
+        // Overlay icons - only visual, not blocking touches
+        IgnorePointer(
+          child: CustomPaint(
             size: const Size(180, 180),
             painter: _PieIconPainter(
               entries: entries,
@@ -794,15 +658,15 @@ class _PieWithIcons extends StatelessWidget {
               activeIndex: activeIndex,
             ),
           ),
+        ),
 
-          // ── Label tengah: total atau detail slice aktif ───────
-          _centerLabel(context),
-        ],
-      ),
+        // Center label
+        _centerLabel(),
+      ],
     );
   }
 
-  Widget _centerLabel(BuildContext context) {
+  Widget _centerLabel() {
     if (activeIndex >= 0 && activeIndex < entries.length) {
       final cat = provider.getCategoryById(entries[activeIndex].key);
       final pct = entries[activeIndex].value / total * 100;
@@ -827,11 +691,10 @@ class _PieWithIcons extends StatelessWidget {
         ],
       );
     }
-    return Column(
+    return const Column(
       mainAxisSize: MainAxisSize.min,
-      children: const [
-        Text('Total',
-            style: TextStyle(fontSize: 10, color: AppColors.grey)),
+      children: [
+        Text('Total', style: TextStyle(fontSize: 10, color: AppColors.grey)),
         Text('bulan ini',
             style: TextStyle(
                 fontSize: 10,
@@ -843,16 +706,7 @@ class _PieWithIcons extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// [PERUBAHAN 1] CustomPainter — menggambar ikon tiap slice
-//
-// Cara kerja:
-//   1. Hitung sudut tengah (midAngle) tiap slice dari proporsinya.
-//   2. Hitung posisi icon radius = (outerR + innerR) / 2 supaya
-//      ikon selalu berada di area slice, tidak di lubang tengah.
-//   3. Gunakan TextPainter dengan ikon Material (IconData) untuk
-//      menggambar langsung ke Canvas tanpa widget.
-//   4. Slice yang tidak aktif digambar lebih transparan (alpha 0.45)
-//      sehingga slice aktif terlihat menonjol.
+// CustomPainter untuk ikon - FIXED: lebih robust
 // ─────────────────────────────────────────────────────────────────
 
 class _PieIconPainter extends CustomPainter {
@@ -873,11 +727,8 @@ class _PieIconPainter extends CustomPainter {
     final cx = size.width / 2;
     final cy = size.height / 2;
 
-    // Harus konsisten dengan radius di PieChartData di atas.
     const outerR = 54.0;
     const innerR = 42.0;
-    // Ikon diletakkan di tengah area slice (antara innerR & outerR)
-    // ditambah sedikit offset agar tidak terlalu ke tepi.
     const iconR = (outerR + innerR) / 2 + 4;
 
     double startAngle = -math.pi / 2;
@@ -885,38 +736,44 @@ class _PieIconPainter extends CustomPainter {
     for (int i = 0; i < entries.length; i++) {
       final entry = entries[i];
       final sweep = (entry.value / total) * 2 * math.pi;
+
+      // Skip slices that are too small (less than 7%)
+      final pct = entry.value / total * 100;
+      if (pct < 7) {
+        startAngle += sweep;
+        continue;
+      }
+
       final midAngle = startAngle + sweep / 2;
       startAngle += sweep;
 
       final cat = provider.getCategoryById(entry.key);
-
-      // Lewati slice yang terlalu kecil — ikon tidak akan muat.
-      final pct = entry.value / total * 100;
-      if (pct < 7) continue;
-
-      // Posisi pusat ikon; geser keluar saat slice aktif (pop effect).
       final isActive = i == activeIndex;
       final popOffset = isActive ? 6.0 : 0.0;
       final ix = cx + math.cos(midAngle) * (iconR + popOffset);
       final iy = cy + math.sin(midAngle) * (iconR + popOffset);
 
-      // Gambar ikon via TextPainter (IconData → String char)
-      final iconData = cat?.icon ?? Icons.circle;
-      final iconColor = (cat?.color ?? AppColors.grey).withValues(
-        alpha: (activeIndex == -1 || isActive) ? 1.0 : 0.45,
+      final iconData = cat?.icon ?? Icons.category;
+
+      // FIXED: Better icon rendering
+      final textStyle = TextStyle(
+        fontSize: 16,
+        fontFamily: iconData.fontFamily,
+        package: iconData.fontPackage,
+        color: Colors.white,
+        shadows: [
+          Shadow(
+            offset: const Offset(0.5, 0.5),
+            blurRadius: 2,
+            color: Colors.black.withValues(alpha: 0.3),
+          ),
+        ],
       );
 
       final tp = TextPainter(
         text: TextSpan(
           text: String.fromCharCode(iconData.codePoint),
-          style: TextStyle(
-            fontSize: 14,
-            fontFamily: iconData.fontFamily,
-            package: iconData.fontPackage,
-            color: Colors.white.withValues(
-              alpha: (activeIndex == -1 || isActive) ? 0.95 : 0.4,
-            ),
-          ),
+          style: textStyle,
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -934,11 +791,7 @@ class _PieIconPainter extends CustomPainter {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// [PERUBAHAN 2] _AnimatedDetailCard
-// Menampilkan detail slice yang dipilih dengan animasi slide-fade.
-// Saat tidak ada yang dipilih menampilkan placeholder hint.
-// Widget terpisah supaya AnimatedSwitcher hanya rebuild bagian kecil,
-// bukan seluruh SingleChildScrollView.
+// _AnimatedDetailCard - tetap sama
 // ═══════════════════════════════════════════════════════════════════
 
 class _AnimatedDetailCard extends StatelessWidget {
@@ -959,13 +812,12 @@ class _AnimatedDetailCard extends StatelessWidget {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, animation) {
-        // Slide dari bawah + fade
         return SlideTransition(
           position: Tween<Offset>(
             begin: const Offset(0, 0.15),
             end: Offset.zero,
-          ).animate(CurvedAnimation(
-              parent: animation, curve: Curves.easeOutCubic)),
+          ).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
           child: FadeTransition(opacity: animation, child: child),
         );
       },
@@ -982,7 +834,6 @@ class _AnimatedDetailCard extends StatelessWidget {
     final color = cat?.color ?? AppColors.grey;
 
     return Container(
-      // key wajib ada agar AnimatedSwitcher tahu widget berbeda
       key: ValueKey(activeIndex),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -992,7 +843,6 @@ class _AnimatedDetailCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Ikon besar
           Container(
             width: 46,
             height: 46,
@@ -1000,10 +850,9 @@ class _AnimatedDetailCard extends StatelessWidget {
               color: color.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: Icon(cat?.icon ?? Icons.circle, color: color, size: 22),
+            child: Icon(cat?.icon ?? Icons.category, color: color, size: 22),
           ),
           const SizedBox(width: 12),
-          // Info + progress bar
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1026,14 +875,12 @@ class _AnimatedDetailCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '${(pct * 100).toStringAsFixed(1)}% dari total pengeluaran',
-                  style:
-                  const TextStyle(fontSize: 10, color: AppColors.grey),
+                  style: const TextStyle(fontSize: 10, color: AppColors.grey),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          // Jumlah
           Text(
             formatCurrency(entry.value),
             style: TextStyle(
@@ -1067,18 +914,10 @@ class _AnimatedDetailCard extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// [PERUBAHAN 6] BoxDecoration card sebagai konstanta top-level
-// Sebelumnya _cardDecoration() dipanggil setiap build dan membuat
-// objek baru. Konstanta ini di-share dan tidak pernah dialokasi ulang.
-// ═══════════════════════════════════════════════════════════════════
-
 const BoxDecoration _kCardDecoration = BoxDecoration(
   color: AppColors.white,
   borderRadius: BorderRadius.all(Radius.circular(16)),
   border: Border.fromBorderSide(
     BorderSide(color: AppColors.oatDark),
   ),
-  // catatan: BoxShadow tidak bisa const karena withValues() bukan const;
-  // jika diperlukan shadow, tambahkan di subclass yang mutable.
 );
